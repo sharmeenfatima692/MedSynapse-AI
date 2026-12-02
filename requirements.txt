@@ -1,0 +1,38 @@
+
+# LLM and AI Agents
+google-genai
+langchain
+langchain-google-genai
+langgraph
+
+# RAG and Vector Database
+langchain-chroma
+chromadb
+sentence-transformers
+
+# Data Science and Machine Learning
+pandas
+numpy
+scikit-learn
+shap
+
+# Backend and Frontend
+fastapi
+uvicorn
+streamlit
+python-multipart
+
+# Document Processing
+pymupdf
+pypdf
+
+# Utilities
+python-dotenv
+requests
+pydantic
+
+# Testing and Evaluation
+pytest
+ragas
+pypdf
+google-genai
