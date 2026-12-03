@@ -36,3 +36,4 @@ pytest
 ragas
 pypdf
 google-genai
+qdrant-client

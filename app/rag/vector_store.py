@@ -1,113 +1,179 @@
 
+import os
+import uuid
+import streamlit as st
 import chromadb
-from chromadb.utils import embedding_functions
+from dotenv import load_dotenv
+load_dotenv()
 
+from qdrant_client import QdrantClient, models
+from sentence_transformers import SentenceTransformer
 
-# Persistent vector database location
+# Existing local ChromaDB
 CHROMA_PATH = "data/processed/chroma_db"
+COLLECTION_NAME = "medical_knowledge"
 
-# Initialize embedding model
-embedding_function = (
-    embedding_functions.SentenceTransformerEmbeddingFunction(
-        model_name="all-MiniLM-L6-v2"
+# Embedding model already used in your project
+embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
+VECTOR_SIZE = 384
+
+
+def get_qdrant_client():
+    url = os.getenv("QDRANT_URL") or st.secrets["QDRANT_URL"]
+    api_key = os.getenv("QDRANT_API_KEY") or st.secrets["QDRANT_API_KEY"]
+
+    return QdrantClient(url=url, api_key=api_key)
+
+
+def create_qdrant_collection(client):
+    if not client.collection_exists(COLLECTION_NAME):
+        client.create_collection(
+            collection_name=COLLECTION_NAME,
+            vectors_config=models.VectorParams(
+                size=VECTOR_SIZE,
+                distance=models.Distance.COSINE
+            )
+        )
+
+
+def migrate_existing_chroma():
+    """Copy existing ChromaDB chunks to Qdrant. Does not read the PDF."""
+
+    chroma_client = chromadb.PersistentClient(path=CHROMA_PATH)
+
+    old_collection = chroma_client.get_collection(
+        name=COLLECTION_NAME
     )
-)
 
+    qdrant = get_qdrant_client()
+    create_qdrant_collection(qdrant)
 
-def create_vector_store(chunks):
-
-    client = chromadb.PersistentClient(
-        path=CHROMA_PATH
-    )
-
-    collection = client.get_or_create_collection(
-        name="medical_knowledge",
-        embedding_function=embedding_function
-    )
-
-    if not chunks:
-        print("No chunks available to store.")
-        return collection
+    total = old_collection.count()
+    print("Existing Chroma chunks:", total)
 
     batch_size = 100
 
-    for start in range(0, len(chunks), batch_size):
-
-        batch = chunks[start:start + batch_size]
-
-        collection.upsert(
-            ids=[
-                f"chunk_{start + i}"
-                for i in range(len(batch))
-            ],
-            documents=[
-                item["text"] for item in batch
-            ],
-            metadatas=[
-                {
-                    "source": item["source"],
-                    "page": item["page"],
-                    "chunk_id": item["chunk_id"]
-                }
-                for item in batch
-            ]
+    for start in range(0, total, batch_size):
+        data = old_collection.get(
+            limit=batch_size,
+            offset=start,
+            include=["documents", "metadatas"]
         )
 
-    print("Medical vector database created successfully!")
-    print("Total stored chunks:", collection.count())
+        documents = data["documents"]
+        metadatas = data["metadatas"]
+        ids = data["ids"]
 
-    return collection
+        vectors = embedding_model.encode(
+            documents,
+            normalize_embeddings=True
+        ).tolist()
 
-def get_vector_store():
+        points = []
 
-    client = chromadb.PersistentClient(
-        path=CHROMA_PATH
-    )
+        for i, document in enumerate(documents):
+            points.append(
+                models.PointStruct(
+                    id=str(uuid.uuid5(uuid.NAMESPACE_DNS, ids[i])),
+                    vector=vectors[i],
+                    payload={
+                        "text": document,
+                        **(metadatas[i] or {})
+                    }
+                )
+            )
 
-    collection = client.get_collection(
-        name="medical_knowledge",
-        embedding_function=embedding_function
-    )
+        qdrant.upsert(
+            collection_name=COLLECTION_NAME,
+            points=points,
+            wait=True
+        )
 
-    return collection
+        print(f"Uploaded {min(start + len(points), total)}/{total}")
+
+    print("Migration complete!")
+
+
+def create_vector_store(chunks):
+    """Store newly supplied chunks in Qdrant."""
+
+    client = get_qdrant_client()
+    create_qdrant_collection(client)
+
+    for start in range(0, len(chunks), 100):
+        batch = chunks[start:start + 100]
+
+        documents = [item["text"] for item in batch]
+        vectors = embedding_model.encode(
+            documents,
+            normalize_embeddings=True
+        ).tolist()
+
+        points = []
+
+        for i, item in enumerate(batch):
+            points.append(
+                models.PointStruct(
+                    id=str(uuid.uuid5(
+                        uuid.NAMESPACE_DNS,
+                        f"chunk_{start + i}"
+                    )),
+                    vector=vectors[i],
+                    payload={
+                        "text": item["text"],
+                        "source": item["source"],
+                        "page": item["page"],
+                        "chunk_id": item["chunk_id"]
+                    }
+                )
+            )
+
+        client.upsert(
+            collection_name=COLLECTION_NAME,
+            points=points,
+            wait=True
+        )
+
+    return client.get_collection(COLLECTION_NAME)
 
 
 def retrieve_relevant_chunks(query, k=5):
+    client = get_qdrant_client()
 
-    collection = get_vector_store()
+    if not client.collection_exists(COLLECTION_NAME):
+        raise RuntimeError(
+            "Medical knowledge collection is not yet migrated to Qdrant."
+        )
 
-    total_chunks = collection.count()
+    query_vector = embedding_model.encode(
+        query,
+        normalize_embeddings=True
+    ).tolist()
 
-    if total_chunks == 0:
-        return []
-
-    results = collection.query(
-        query_texts=[query],
-        n_results=min(k, total_chunks),
-        include=[
-            "documents",
-            "metadatas",
-            "distances"
-        ]
+    results = client.query_points(
+        collection_name=COLLECTION_NAME,
+        query=query_vector,
+        limit=k,
+        with_payload=True
     )
 
     retrieved_chunks = []
 
-   
-    for i, document in enumerate(results["documents"][0]):
+    for point in results.points:
+        similarity = point.score
 
-        metadata = results["metadatas"][0][i]
-        distance = results["distances"][0][i]
+        if similarity >= 0.40:
+            payload = point.payload
 
-        if distance <= 0.6:
             retrieved_chunks.append({
-                "text": document,
-                "metadata": metadata,
-                "distance": distance
+                "text": payload["text"],
+                "metadata": {
+                    "source": payload.get("source"),
+                    "page": payload.get("page"),
+                    "chunk_id": payload.get("chunk_id")
+                },
+                "distance": 1 - similarity
             })
-
-    return retrieved_chunks
-
 
     return retrieved_chunks
 
