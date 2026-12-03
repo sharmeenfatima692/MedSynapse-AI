@@ -2,9 +2,13 @@
 
 ### An Intelligent, Document-Grounded Medical Knowledge Assistant Powered by Retrieval-Augmented Generation
 
-MedSynapse AI is an AI-powered medical information assistant designed to retrieve, interpret, and communicate information from medical reference documents. Built using Retrieval-Augmented Generation (RAG), the application combines semantic search, vector databases, and Google's Gemini API to generate context-aware responses grounded in the available medical literature.
+MedSynapse AI is an AI-powered medical information assistant designed to retrieve, interpret, and communicate information from medical reference documents. Built using Retrieval-Augmented Generation (RAG), the application combines semantic search, vector databases, and Google's Gemini API to generate context-aware responses grounded in indexed medical literature.
 
-The application uses **ChromaDB** for local vector storage and initial document indexing, while **Qdrant Cloud** provides persistent cloud-based vector storage for live application retrieval.
+The system uses **ChromaDB for local vector storage and initial document indexing**, while **Qdrant Cloud provides persistent vector storage and retrieval for the deployed application**.
+
+**Live Demo:** https://medsynapse-ai-zoh8cfyyudraeilw6hgcfb.streamlit.app/
+
+**GitHub Repository:** https://github.com/sharmeenfatima692/MedSynapse-AI
 
 ---
 
@@ -12,11 +16,9 @@ The application uses **ChromaDB** for local vector storage and initial document 
 
 Traditional conversational AI systems may generate responses without directly consulting a user's reference documents. MedSynapse AI addresses this limitation through a retrieval-first architecture.
 
-When a user submits a question, the application retrieves relevant passages from its indexed medical knowledge base and supplies them to the Gemini language model. The generated answer is constrained by the retrieved context and includes document-level source references.
+When a user submits a question, the application retrieves relevant passages from its indexed medical knowledge base and supplies them to the Gemini language model. The generated response is grounded in the retrieved context and includes document-level source references.
 
 **Primary Objective:** To demonstrate the practical application of Retrieval-Augmented Generation, semantic information retrieval, vector databases, and generative AI in a healthcare-information context.
-
----
 
 ## 2. Core Capabilities
 
@@ -27,11 +29,9 @@ When a user submits a question, the application retrieves relevant passages from
 - **Cloud Vector Database:** Uses Qdrant Cloud for persistent vector storage and live application retrieval.
 - **Context-Constrained Generation:** Uses the Gemini API to generate responses based on retrieved medical context.
 - **Source Attribution:** Provides document names and page-level references with generated responses.
-- **Out-of-Scope Query Handling:** Restricts responses when relevant information is unavailable in the indexed documents.
+- **Out-of-Scope Query Handling:** Indicates when relevant information is unavailable in the indexed documents.
 - **Emergency Keyword Detection:** Identifies selected emergency-related phrases through a rule-based mechanism.
 - **Interactive Conversational Interface:** Provides a Streamlit-based interface for natural-language interaction.
-
----
 
 ## 3. Technology Stack
 
@@ -46,10 +46,8 @@ When a user submits a question, the application retrieves relevant passages from
 | all-MiniLM-L6-v2 | Text embedding model |
 | PyPDF | PDF text extraction |
 | Git | Version control |
-| GitHub | Source-code hosting and project management |
+| GitHub | Source-code hosting |
 | Streamlit Community Cloud | Application deployment |
-
----
 
 ## 4. System Architecture and Workflow
 
@@ -70,9 +68,7 @@ MedSynapse AI follows a modular Retrieval-Augmented Generation architecture invo
 
 ### Architecture Summary
 
-**Medical PDF → Text Extraction → Text Chunking → Embeddings → ChromaDB → Qdrant Cloud → Semantic Retrieval → Gemini API → Answer with Sources**
-
----
+Medical PDF → Text Extraction → Text Chunking → Embeddings → ChromaDB → Qdrant Cloud → Semantic Retrieval → Gemini API → Answer with Sources
 
 ## 5. Repository Structure
 
@@ -86,13 +82,26 @@ MedSynapse-AI/
 │   ├── api/
 │   │   └── chat.py
 │   │
+│   ├── ml/
+│   │
 │   ├── rag/
-│   │   ├── document_loader.py
-│   │   ├── text_splitter.py
+│   │   ├── __init__.py
 │   │   ├── build_vector_db.py
+│   │   ├── document_loader.py
+│   │   ├── test_chunking.py
+│   │   ├── test_retrieval.py
+│   │   ├── text_splitter.py
 │   │   └── vector_store.py
 │   │
-│   └── config.py
+│   ├── tools/
+│   │
+│   ├── utils/
+│   │
+│   ├── __init__.py
+│   ├── config.py
+│   ├── list_models.py
+│   ├── test_gemini.py
+│   └── test_rag_pipeline.py
 │
 ├── scripts/
 │   └── migrate_to_qdrant.py
@@ -104,9 +113,7 @@ MedSynapse-AI/
 └── README.md
 ```
 
-*Note: Local data, processed vector databases, and medical PDF files are not included in the public repository.*
-
----
+**Note:** Local data, processed vector databases, API credentials, and medical PDF files are excluded from the public repository.
 
 ## 6. Installation and Configuration
 
@@ -159,9 +166,11 @@ Keep API credentials confidential. Never upload the actual `.env` file or API ke
 
 ### Step 5 — Configure Medical Documents and Vector Storage
 
-Place the required medical reference documents in the configured document directory.
+Place the required medical reference documents in the document directory configured by the application.
 
-The document-processing workflow creates text chunks and embeddings for vector indexing. ChromaDB supports local indexing, and the migration script transfers existing vectors to Qdrant Cloud.
+The document-processing workflow extracts text, creates chunks, and generates embeddings. ChromaDB supports local indexing, while the migration script transfers existing indexed vectors to Qdrant Cloud.
+
+For a fresh setup, ensure the required document-processing and vector migration steps have been completed before running the application.
 
 ### Step 6 — Launch the Application
 
@@ -170,8 +179,6 @@ python -m streamlit run app.py
 ```
 
 Access the application through the local URL displayed in the terminal.
-
----
 
 ## 7. Illustrative Use Cases
 
@@ -185,18 +192,17 @@ The application supports document-grounded questions such as:
 
 The application may decline questions that fall outside the coverage of its available medical documents.
 
----
-
 ## 8. Deployment
 
 MedSynapse AI is deployed using **Streamlit Community Cloud**.
 
 The deployed application connects to:
-- Google Gemini API for response generation.
-- Qdrant Cloud for live vector retrieval.
-- The configured sentence embedding model for semantic search.
 
-API credentials are stored securely through Streamlit Cloud Secrets rather than being committed to the GitHub repository.
+- **Google Gemini API:** For context-grounded response generation.
+- **Qdrant Cloud:** For live vector retrieval.
+- **Sentence Transformers:** For semantic embedding generation.
+
+API credentials are configured securely through Streamlit Cloud Secrets rather than being committed to the GitHub repository.
 
 **Live Application:**  
 https://medsynapse-ai-zoh8cfyyudraeilw6hgcfb.streamlit.app/
@@ -204,9 +210,16 @@ https://medsynapse-ai-zoh8cfyyudraeilw6hgcfb.streamlit.app/
 **GitHub Repository:**  
 https://github.com/sharmeenfatima692/MedSynapse-AI
 
----
+## 9. Application Screenshots
 
-## 9. Responsible AI and Limitations
+The following screenshots demonstrate the application's interface and example responses.
+
+- Application Homepage
+- Medical Question and Answer
+- Out-of-Scope Query Handling
+- Technology Stack
+
+## 10. Responsible AI and Limitations
 
 MedSynapse AI is an educational prototype for medical-information retrieval and AI-assisted document exploration. It is not a clinically validated medical decision-support system.
 
@@ -216,12 +229,9 @@ MedSynapse AI is an educational prototype for medical-information retrieval and 
 - Source references should be independently checked against the original documents.
 - Emergency keyword detection relies on a limited set of predefined phrases and is not a comprehensive emergency-triage system.
 - Users should consult qualified healthcare professionals for medical decisions.
+- In India, call **112** in an emergency.
 
-In India, call **112** in an emergency.
-
----
-
-## 10. Potential Future Enhancements
+## 11. Potential Future Enhancements
 
 - Multi-document ingestion and advanced document management.
 - Hybrid retrieval combining semantic and keyword-based search.
@@ -232,9 +242,7 @@ In India, call **112** in an emergency.
 - Enhanced support for medical tables and structured document content.
 - Performance optimization and scalable cloud infrastructure.
 
----
-
-## 11. Author
+## 12. Author
 
 **Sharmeen Fatima**
 
@@ -244,4 +252,4 @@ MBA — Artificial Intelligence & Data Science
 
 ---
 
-**MedSynapse AI — Bridging Medical Knowledge and Generative AI Through Context-Aware Retrieval.**
+*MedSynapse AI — Bridging Medical Knowledge and Generative AI Through Context-Aware Retrieval.*
