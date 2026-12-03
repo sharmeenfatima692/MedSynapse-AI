@@ -74,19 +74,26 @@ ANSWER:
 
         answer = response.text or "I could not generate an answer."
 
-        # Keep only citations that exist in the retrieved context.
+        # Validate citations against retrieved sources.
         citation_pattern = r"\[((?:S\d+)(?:\s*,\s*S\d+)*)\]"
 
         def clean_citation(match):
             ids = re.findall(r"S\d+", match.group(1))
-            valid = [source_id for source_id in ids if source_id in source_map]
+            valid = [
+                source_id for source_id in ids
+                if source_id in source_map
+            ]
 
             if not valid:
                 return ""
 
             return "[" + ", ".join(dict.fromkeys(valid)) + "]"
 
-        answer = re.sub(citation_pattern, clean_citation, answer)
+        answer = re.sub(
+            citation_pattern,
+            clean_citation,
+            answer
+        )
 
         # Collect valid citations used in the answer.
         cited_ids = list(dict.fromkeys(
@@ -103,6 +110,7 @@ ANSWER:
 
             for source_id in valid_ids:
                 source, page = source_map[source_id]
+
                 source_text += (
                     f"- [{source_id}] {source} — Page {page}\n"
                 )
