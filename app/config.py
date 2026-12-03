@@ -1,23 +1,25 @@
 
 import os
+import streamlit as st
 from dotenv import load_dotenv
 
-# Load environment variables from .env
 load_dotenv()
 
-# Gemini API configuration
+# Read Gemini API key from environment or Streamlit Cloud Secrets
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
-# Validate API key
+if not GEMINI_API_KEY:
+    try:
+        GEMINI_API_KEY = st.secrets["GEMINI_API_KEY"]
+    except (KeyError, FileNotFoundError):
+        GEMINI_API_KEY = None
+
 if not GEMINI_API_KEY:
     raise ValueError(
-        "GEMINI_API_KEY is missing. "
-        "Please check your .env file."
+        "GEMINI_API_KEY is missing. Check your .env or Streamlit Secrets."
     )
 
-# Application settings
 APP_NAME = "MedSynapse AI"
 APP_VERSION = "1.0.0"
 
-# Model configuration
 GEMINI_MODEL = "gemini-3.5-flash-lite"
