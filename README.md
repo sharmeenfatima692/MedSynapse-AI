@@ -34,6 +34,7 @@ The application enables users to interact with medical documents through a conve
 | Python | Application development and processing |
 | Streamlit | Interactive user interface |
 | Google Gemini API | LLM-based response generation |
+| Qdrant Cloud | Cloud vector database for live application retrieval|
 | ChromaDB | Persistent vector database |
 | Sentence Transformers | Semantic embedding generation |
 | all-MiniLM-L6-v2 | Text embedding model |
