@@ -19,15 +19,12 @@ def generate_medical_answer(question, retrieved_chunks):
     source_map = {}
 
     for chunk in retrieved_chunks:
-
         metadata = chunk.get("metadata", {})
-
         source = metadata.get("source", "Unknown document")
         page = metadata.get("page", "Unknown")
 
         source_reference = (source, page)
 
-        # Assign one ID to each unique document page
         if source_reference not in source_map.values():
             source_id = f"S{len(source_map) + 1}"
             source_map[source_id] = source_reference
@@ -56,13 +53,9 @@ Rules:
 3. Explain in simple language.
 4. Do not diagnose or prescribe medicines.
 5. Encourage professional medical consultation.
-
-7. Cite factual statements using the exact source IDs
-   provided in the context, such as [S1] or [S2].
-8. Never create or modify source IDs.
-9. If a statement is not supported by the context,
-   do not present it as an established fact.
-10. Use citations next to the statements they support.
+6. Cite factual statements using exact source IDs such as [S1].
+7. Never create or modify source IDs.
+8. Place citations next to the statements they support.
 
 MEDICAL CONTEXT:
 {context}
@@ -79,13 +72,25 @@ ANSWER:
             contents=prompt
         )
 
-        answer = response.text or (
-            "I could not generate an answer."
-        )
+        answer = response.text or "I could not generate an answer."
 
-        # Keep only citation IDs that actually exist
+        # Keep only citations that exist in the retrieved context.
+        citation_pattern = r"\[((?:S\d+)(?:\s*,\s*S\d+)*)\]"
+
+        def clean_citation(match):
+            ids = re.findall(r"S\d+", match.group(1))
+            valid = [source_id for source_id in ids if source_id in source_map]
+
+            if not valid:
+                return ""
+
+            return "[" + ", ".join(dict.fromkeys(valid)) + "]"
+
+        answer = re.sub(citation_pattern, clean_citation, answer)
+
+        # Collect valid citations used in the answer.
         cited_ids = list(dict.fromkeys(
-            re.findall(r"S\d+", answer)
+            re.findall(r"\bS\d+\b", answer)
         ))
 
         valid_ids = [
@@ -93,27 +98,14 @@ ANSWER:
             if source_id in source_map
         ]
 
-        # Remove invalid source IDs, if any
-        answer = re.sub(
-            r"\[(S\d+)\]",
-            lambda match: (
-                match.group(0)
-                if match.group(1) in source_map
-                else ""
-            ),
-            answer
-        )
-
         if valid_ids:
             source_text = "\n\n**Sources:**\n"
 
             for source_id in valid_ids:
                 source, page = source_map[source_id]
-
                 source_text += (
                     f"- [{source_id}] {source} — Page {page}\n"
                 )
-
         else:
             source_text = (
                 "\n\n**Retrieved references:** "
@@ -124,5 +116,5 @@ ANSWER:
         return answer + source_text
 
     except Exception as error:
-        print("Gemini generation error:", error)
+        print("Gemini generation error:", repr(error))
         return "Sorry, I could not generate a response right now."
